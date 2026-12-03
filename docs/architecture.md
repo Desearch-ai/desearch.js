@@ -304,11 +304,11 @@ Types reuse the People Search ones where the API does: task statuses (`PeopleTas
 A monitor is a search that runs on a schedule and keeps only what is new. The API runs and bills the runs; the SDK only manages monitors and reads what they found:
 - `createMonitor` (`POST /desearch/monitors`, HTTP 201) and `estimateMonitor` (`POST /desearch/monitors/estimate`) POST a JSON body. Neither is billed; each run is.
 - `listMonitors`, `getMonitor`, `listMonitorRuns`, `getMonitorRun` and `listMonitorItems` are free GET calls. `status` arrays are joined with commas, like the task lists.
-- `updateMonitor` is the only PATCH call. It sends only the fields given, so `webhook: null` reaches the API and removes the webhook.
+- `updateMonitor` is the only PATCH call. It sends only the fields given, so `webhook: null` and `monthly_limit_usd: null` reach the API and remove the webhook or the monthly spend limit, and a field left out keeps its value.
 - `deleteMonitor` is the only DELETE call.
 - `triggerMonitor`, `testMonitorWebhook` and `rotateMonitorWebhookSecret` are POST calls with no body.
 
-`monitor_id` and `run_id` are URL-encoded into the path. Methods take `{ monitor_id }` (and `run_id`), so a monitor or run object works as is; the list methods read only `limit`, `cursor` and `source` from it, and `updateMonitor` takes the fields to change as a separate argument. Errors keep the plain `HTTP <status>: <body>` format: the API's 409s here (`too_many_monitors`, `run_in_progress`) carry no object to attach, unlike the task 409s.
+`monitor_id` and `run_id` are URL-encoded into the path. Methods take `{ monitor_id }` (and `run_id`), so a monitor or run object works as is; the list methods read only `limit`, `cursor` and `source` from it, and `updateMonitor` takes the fields to change as a separate argument. Errors keep the plain `HTTP <status>: <body>` format: the API's 409s here (`too_many_monitors`, `run_in_progress`, and `monthly_limit_reached` on trigger) carry no object to attach, unlike the task 409s. The monthly limit errors carry an `error_code` next to `detail`, which stays in the message body.
 
 `iterMonitorItems` is an async generator over items, newest first. It follows `next_cursor` until it is null or a page is empty.
 

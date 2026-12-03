@@ -122,13 +122,13 @@ Status legend:
 | `exportCompanyResults` | `GET /desearch/companies/tasks/{task_id}/export` | ✅ | Free. CSV (default) or JSON Lines text. |
 | `waitForCompanyTask` | polls `GET /desearch/companies/tasks/{task_id}` | ✅ | SDK helper. Resolves when the task ends; throws on timeout. |
 | `iterCompanyResults` | pages `GET /desearch/companies/tasks/{task_id}/results` | ✅ | SDK helper. Async iterator over the companies, page by page. |
-| `createMonitor` | `POST /desearch/monitors` | ✅ | Free; each run is billed. Returns `webhook_secret` once when a webhook is set (HTTP 201). |
+| `createMonitor` | `POST /desearch/monitors` | ✅ | Free; each run is billed. Returns `webhook_secret` once when a webhook is set (HTTP 201). `monthly_limit_usd` caps a calendar month's spend. |
 | `estimateMonitor` | `POST /desearch/monitors/estimate` | ✅ | Free. Most one run and 30 days of runs can cost. |
 | `listMonitors` | `GET /desearch/monitors` | ✅ | Free. `status` arrays are sent comma-separated; cursor pagination. |
 | `getMonitor` | `GET /desearch/monitors/{monitor_id}` | ✅ | Free. |
-| `updateMonitor` | `PATCH /desearch/monitors/{monitor_id}` | ✅ | Free. Sends only the given fields; `webhook: null` removes the webhook. |
+| `updateMonitor` | `PATCH /desearch/monitors/{monitor_id}` | ✅ | Free. Sends only the given fields; `webhook: null` removes the webhook and `monthly_limit_usd: null` the monthly spend limit. |
 | `deleteMonitor` | `DELETE /desearch/monitors/{monitor_id}` | ✅ | Free. |
-| `triggerMonitor` | `POST /desearch/monitors/{monitor_id}/trigger` | ✅ | Queues a billed run (HTTP 202); 409 while one is queued or running. |
+| `triggerMonitor` | `POST /desearch/monitors/{monitor_id}/trigger` | ✅ | Queues a billed run (HTTP 202); 409 while one is queued or running, or `monthly_limit_reached` when the run could pass the monthly limit. |
 | `listMonitorRuns` | `GET /desearch/monitors/{monitor_id}/runs` | ✅ | Free. Cursor pagination. |
 | `getMonitorRun` | `GET /desearch/monitors/{monitor_id}/runs/{run_id}` | ✅ | Free. The run with the items it kept. |
 | `listMonitorItems` | `GET /desearch/monitors/{monitor_id}/items` | ✅ | Free. `source` filter; cursor pagination. |

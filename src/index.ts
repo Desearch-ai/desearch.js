@@ -3305,12 +3305,17 @@ export class Desearch {
    * Meta ads per read: one per watched account, hashtag, page, keyword search or Ad Library page, whatever the number of
    * posts), screening per item, and the summary's LLM usage + 50% with `summary: true`. A run holds `max_run_cost_usd` on the balance while it runs.
    *
-   * @param payload - The monitor: query (required), name, criteria, sources, interval, options, min_score, summary, webhook, metadata and run_now.
+   * With `monthly_limit_usd`, a run that could take this calendar month's spend (UTC) past the limit does not start: it is
+   * recorded as failed (`fail_reason: 'monthly_limit_reached'`), nothing is held or charged, `monitor.run.failed` goes to
+   * the webhook, and the monitor pauses (`paused_reason: 'monthly_limit'`) until the 1st, when it starts again by itself.
+   *
+   * @param payload - The monitor: query (required), name, criteria, sources, interval, options, min_score, summary, webhook, metadata, monthly_limit_usd and run_now.
    * @param options - Optional SDK response options. Set `includeMetadata: true` to receive response metadata.
    * @returns The monitor (HTTP 201). With a webhook it carries `webhook_secret`, returned only here and by `rotateMonitorWebhookSecret`.
    * @throws Error `HTTP 402` when the balance cannot hold one run, `HTTP 409` when the account already has 25 monitors,
    * `HTTP 422` for an invalid field, including an `instagram` source without `options.instagram.accounts` or
-   * `options.instagram.hashtags`, or a `facebook` source without `options.facebook.pages`.
+   * `options.instagram.hashtags`, or a `facebook` source without `options.facebook.pages`, and `HTTP 422` with
+   * `error_code: "monthly_limit_below_run"` when `monthly_limit_usd` is below one run's `max_run_cost_usd`.
    */
   async createMonitor(
     payload: MonitorCreateRequest,
@@ -3436,14 +3441,16 @@ export class Desearch {
   /**
    * Change a monitor's settings. Send only the fields that change. `status: 'paused'` stops scheduled runs (a manual
    * trigger still works); `status: 'active'` resumes them, also after a pause for credits or a failing webhook.
-   * `webhook: null` removes the webhook. Free.
+   * `webhook: null` removes the webhook and `monthly_limit_usd: null` removes the monthly spend limit. Raising or removing
+   * the limit starts a monitor paused at it again; lowering it under this month's spend pauses the monitor until the 1st (UTC). Free.
    *
    * @param params - Object containing the monitor ID. A monitor object works as is; only `monitor_id` is read from it.
-   * @param fields - The fields to change: query, name, criteria, sources, interval, options, min_score, summary, status, webhook and metadata.
+   * @param fields - The fields to change: query, name, criteria, sources, interval, options, min_score, summary, status, webhook, metadata and monthly_limit_usd.
    * @param options - Optional SDK response options. Set `includeMetadata: true` to receive response metadata.
    * @returns The monitor after the change, or a metadata wrapper when opted in.
    * @throws Error `HTTP 422` for an invalid field, or when the monitor as changed has an `instagram` source without accounts or
-   * hashtags, or a `facebook` source without pages.
+   * hashtags, or a `facebook` source without pages, and `HTTP 422` with `error_code: "monthly_limit_below_run"` when
+   * `monthly_limit_usd` is below one run's `max_run_cost_usd`.
    */
   async updateMonitor(
     params: MonitorParams,
@@ -3511,7 +3518,9 @@ export class Desearch {
    * @param params - Object containing the monitor ID. A monitor object works as is.
    * @param options - Optional SDK response options. Set `includeMetadata: true` to receive response metadata.
    * @returns The queued run (HTTP 202); read it later with `getMonitorRun`.
-   * @throws Error `HTTP 409` when a run is already queued or running, `HTTP 402` when the balance cannot hold one run.
+   * @throws Error `HTTP 409` when a run is already queued or running, `HTTP 409` with `error_code: "monthly_limit_reached"`
+   * when the run could take this month's spend past `monthly_limit_usd` (it does not start, nothing is charged, and the
+   * monitor waits for the 1st, UTC, unless you raise or remove the limit), `HTTP 402` when the balance cannot hold one run.
    */
   async triggerMonitor(
     params: MonitorParams,

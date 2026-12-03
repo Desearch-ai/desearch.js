@@ -960,7 +960,7 @@ await client.triggerMonitor(monitor); // a paused monitor can still run by hand
 await client.deleteMonitor(monitor);
 ```
 
-`createMonitor` takes `query` (3-500 characters; the only required field), `name`, `criteria` (up to 5, each at most 300 characters), `sources` (default `['web', 'x']`), `interval` (default `1d`), `options`, `min_score` (0-100, default 60), `summary` (default false), `webhook` (`{ url, events }`), `metadata` (up to 20 string keys) and `run_now` (default true):
+`createMonitor` takes `query` (3-500 characters; the only required field), `name`, `criteria` (up to 5, each at most 300 characters), `sources` (default `['web', 'x']`), `interval` (default `1d`), `options`, `min_score` (0-100, default 60), `summary` (default false), `webhook` (`{ url, events }`), `metadata` (up to 20 string keys), `monthly_limit_usd` (1-10,000, at most 2 decimals; no limit when left out, see Monthly spend limit) and `run_now` (default true):
 
 - `options.web.count` is 10, 15 or 20; `options.x` takes `count` (1-100, default 20), `lang`, `min_likes` and `accounts`; `options.tiktok` takes `count` (10, 20 or 30, default 10), `accounts` and `hashtags`; `options.reddit` takes `subreddits`, `options.youtube` takes `channels` and `options.threads` takes `accounts`; `options.instagram` takes `accounts` and `hashtags` (one of them is required with that source) and `options.facebook.pages` is required with `facebook`; `options.meta_ads.count` is 10, 20 or 30 (default 10).
 - `summary: true` adds a short LLM digest of the items each run keeps (`run.summary`).
@@ -1052,7 +1052,7 @@ for await (const ad of client.iterMonitorItems({ monitor_id: ads.monitor_id, sou
 
 A Meta ad item has the ad headline as `title`, its Ad Library record as `url` and when the ad started as `published_at`; `data` has `page`, `active`, `cta`, `link` (the landing page), `platforms` and `thumbnail` (`MonitorMetaAdsItemData`).
 
-`updateMonitor(monitor, fields)` takes the same fields, all optional, plus `status`. `status: 'paused'` stops scheduled runs; `status: 'active'` resumes them, also after the API paused the monitor itself (`paused_reason` `insufficient_credits` or `webhook_failing`). `webhook: null` removes the webhook.
+`updateMonitor(monitor, fields)` takes the same fields, all optional, plus `status`. `status: 'paused'` stops scheduled runs; `status: 'active'` resumes them, also after the API paused the monitor itself (`paused_reason` `insufficient_credits` or `webhook_failing`). `webhook: null` removes the webhook and `monthly_limit_usd: null` removes the monthly spend limit; a field left out keeps its value.
 
 ### Webhooks
 
@@ -1086,9 +1086,26 @@ app.post('/hooks/desearch', express.raw({ type: 'application/json' }), (req, res
 
 Creating, reading, changing and deleting monitors is free. Each run pays for what it uses: its searches at their list price (the same as calling those endpoints yourself), AI screening per item screened, and with `summary` the LLM usage plus 50%. A run with no new items still pays for its searches. TikTok, Instagram, Facebook and Meta ads are billed per read, $3.00 per 1,000 reads ($0.003 a read), whatever the number of posts a read returns: one read per watched account, hashtag or Facebook page, one per TikTok keyword search, and one per Ad Library page (`meta_ads`, whatever `meta_ads.count`). A read that returns nothing is free, except an empty or private TikTok account, which takes two reads, so a run's hold counts two reads per TikTok account. The other sources pay their feed's list price: an X account is about $0.003 (a 20-post timeline), and a subreddit, a YouTube channel or a Threads account $0.00207 each. `estimateMonitor` includes them in its `breakdown`. When a run is queued, `max_run_cost_usd` is held on the balance; when it ends it is billed what it used (never more) and the rest is released. A run that cannot be held fails with `insufficient_credits` and the monitor pauses until you resume it.
 
+### Monthly spend limit
+
+`monthly_limit_usd` caps what a monitor may spend in a calendar month (UTC), from $1 to $10,000 with at most 2 decimals. A monitor has no limit unless you set one. `monthly_limit_usd`, `spent_this_month_usd` (what this month's runs were billed, plus what a run in progress still holds) and `items_this_month` are on every monitor.
+
+```ts
+const capped = await client.createMonitor({
+  query: 'Bittensor subnet launches and updates',
+  monthly_limit_usd: 5,
+});
+console.log(capped.monthly_limit_usd, capped.spent_this_month_usd, capped.items_this_month);
+
+await client.updateMonitor(capped, { monthly_limit_usd: 12.5 }); // raise it
+await client.updateMonitor(capped, { monthly_limit_usd: null }); // remove it
+```
+
+Since a run holds its `max_run_cost_usd` and is never billed more, a run that could take this month's spend past the limit never starts: it is recorded as `failed` with `fail_reason: 'monthly_limit_reached'`, nothing is held or charged, and `monitor.run.failed` goes to a webhook that subscribes to it. The monitor pauses with `paused_reason: 'monthly_limit'` and `next_run_at` on the 1st of next month (UTC), when it starts again by itself; `triggerMonitor` meanwhile fails with `HTTP 409` and `error_code: "monthly_limit_reached"`. Raising or removing the limit starts it again at once; lowering it under this month's spend pauses it until the 1st. A limit below `max_run_cost_usd` is refused with `HTTP 422` and `error_code: "monthly_limit_below_run"`, since such a monitor could never run.
+
 ### Errors
 
-Monitors use the standard `HTTP <status>: <body>` errors: 422 for an invalid body (including a bad account name or hashtag, more than 10 accounts or hashtags on a source, an `instagram` source without accounts or hashtags, or a `facebook` source without pages), 402 when the balance cannot hold one run (create, even with `run_now: false`, and trigger), 404 for an unknown monitor or run, 409 when the account already has 25 monitors (create) or a run is already queued or running (trigger), and 400 for a webhook URL that is not public HTTPS, an invalid cursor or `source` filter, or a webhook test or secret rotation on a monitor without a webhook.
+Monitors use the standard `HTTP <status>: <body>` errors: 422 for an invalid body (including a bad account name or hashtag, more than 10 accounts or hashtags on a source, an `instagram` source without accounts or hashtags, or a `facebook` source without pages), 402 when the balance cannot hold one run (create, even with `run_now: false`, and trigger), 404 for an unknown monitor or run, 409 when the account already has 25 monitors (create), a run is already queued or running (trigger), or the run could pass the monthly limit (trigger, `error_code: "monthly_limit_reached"`), 422 with `error_code: "monthly_limit_below_run"` for a monthly limit below one run (create and update), and 400 for a webhook URL that is not public HTTPS, an invalid cursor or `source` filter, or a webhook test or secret rotation on a monitor without a webhook.
 
 ## Tech stack
 

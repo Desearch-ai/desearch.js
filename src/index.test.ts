@@ -24,7 +24,9 @@ import type {
   MonitorInstagramItemData,
   MonitorItem,
   MonitorMetaAdsItemData,
+  MonitorPausedReason,
   MonitorRun,
+  MonitorRunFailReason,
   MonitorThreadsItemData,
   MonitorTikTokItemData,
   MonitorWebhookDelivery,
@@ -3749,6 +3751,143 @@ describe('Monitors', () => {
     expect(call.method).toBe('POST');
     expect(call.headers).toEqual({ Authorization: 'test-key' });
     expect(call.body).toBeUndefined();
+  });
+
+  // desearch-public-api #779: a monthly spend limit per monitor.
+  it('sends monthly_limit_usd on create only when set, and returns the month spend', async () => {
+    const limited = monitor({
+      monthly_limit_usd: 5,
+      spent_this_month_usd: 0.0213,
+      items_this_month: 12,
+    });
+    mockResponse({ body: limited, status: 201 });
+    mockResponse({ body: monitor(), status: 201 });
+
+    const client = new Desearch('test-key');
+    const result = await client.createMonitor({
+      query: 'Bittensor subnet launches and updates',
+      monthly_limit_usd: 5,
+    });
+    expect(result.monthly_limit_usd).toBe(5);
+    expect(result.spent_this_month_usd).toBe(0.0213);
+    expect(result.items_this_month).toBe(12);
+    await client.createMonitor({
+      query: 'Bittensor subnet launches and updates',
+    });
+
+    expect(JSON.parse(fetchCall(0).body!)).toEqual({
+      query: 'Bittensor subnet launches and updates',
+      monthly_limit_usd: 5,
+    });
+    // Left out, the field is not sent: an API without the limit would refuse it (extra fields are forbidden).
+    expect(JSON.parse(fetchCall(1).body!)).toEqual({
+      query: 'Bittensor subnet launches and updates',
+    });
+  });
+
+  it('updates the monthly limit, removes it with null, and reads a monitor paused at its limit', async () => {
+    const waiting = monitor({
+      status: 'paused',
+      paused_reason: 'monthly_limit',
+      monthly_limit_usd: 1,
+      spent_this_month_usd: 0.9951,
+      items_this_month: 40,
+      next_run_at: '2027-01-01T00:00:00Z',
+    });
+    mockResponse({ body: waiting });
+    mockResponse({ body: monitor({ monthly_limit_usd: null }) });
+    mockResponse({ body: monitor({ name: 'Renamed', monthly_limit_usd: 1 }) });
+
+    const client = new Desearch('test-key');
+    const paused = await client.updateMonitor(
+      { monitor_id: MONITOR_ID },
+      { monthly_limit_usd: 1 }
+    );
+    expect(paused.paused_reason).toBe('monthly_limit');
+    expect(paused.next_run_at).toBe('2027-01-01T00:00:00Z');
+    const removed = await client.updateMonitor(
+      { monitor_id: MONITOR_ID },
+      { monthly_limit_usd: null }
+    );
+    expect(removed.monthly_limit_usd).toBeNull();
+    await client.updateMonitor({ monitor_id: MONITOR_ID }, { name: 'Renamed' });
+
+    expect(fetchCall(0).method).toBe('PATCH');
+    expect(JSON.parse(fetchCall(0).body!)).toEqual({ monthly_limit_usd: 1 });
+    // null is sent: it removes the limit.
+    expect(JSON.parse(fetchCall(1).body!)).toEqual({ monthly_limit_usd: null });
+    // Left out, the limit is kept.
+    expect(JSON.parse(fetchCall(2).body!)).toEqual({ name: 'Renamed' });
+  });
+
+  it('surfaces monthly_limit_reached (409) and monthly_limit_below_run (422) with their error_code', async () => {
+    const reached =
+      '{"detail":"This run could take this month\'s spend past the monitor\'s monthly_limit_usd, so it did not start and nothing was charged. Raise the limit, or it runs again on the 1st (UTC).","error_code":"monthly_limit_reached"}';
+    const belowRun =
+      '{"detail":"monthly_limit_usd is below what one run of this monitor can cost, so it would never run. Set at least max_run_cost_usd (see POST /desearch/monitors/estimate).","error_code":"monthly_limit_below_run"}';
+    mockResponse({ body: reached, ok: false, status: 409 });
+    mockResponse({ body: belowRun, ok: false, status: 422 });
+    mockResponse({ body: belowRun, ok: false, status: 422 });
+
+    const client = new Desearch('test-key');
+    await expect(
+      client.triggerMonitor({ monitor_id: MONITOR_ID })
+    ).rejects.toThrow(`HTTP 409: ${reached}`);
+    await expect(
+      client.createMonitor({ query: 'openai launches', monthly_limit_usd: 1 })
+    ).rejects.toThrow(/^HTTP 422: .*"error_code":"monthly_limit_below_run"/);
+    await expect(
+      client.updateMonitor({ monitor_id: MONITOR_ID }, { monthly_limit_usd: 1 })
+    ).rejects.toThrow(/^HTTP 422: .*"error_code":"monthly_limit_below_run"/);
+  });
+
+  it('reads a run refused at the monthly limit', async () => {
+    const refused = run({
+      status: 'failed',
+      fail_reason: 'monthly_limit_reached',
+      item_count: 0,
+      stats: {},
+      reserved_usd: 0,
+      cost_usd: 0,
+    });
+    mockResponse({ body: { ...refused, items: [] } });
+
+    const client = new Desearch('test-key');
+    const result = await client.getMonitorRun({
+      monitor_id: MONITOR_ID,
+      run_id: RUN_ID,
+    });
+    expect(result.fail_reason).toBe('monthly_limit_reached');
+    expect(result.cost_usd).toBe(0);
+  });
+
+  it('types the monthly limit fields to the values the API documents', () => {
+    const client = new Desearch('test-key');
+    // Type-only checks: compiled by `tsc --noEmit`; these calls are never awaited or sent.
+    const pausedReason: MonitorPausedReason = 'monthly_limit';
+    const failReason: MonitorRunFailReason = 'monthly_limit_reached';
+    // @ts-expect-error the pause reason is monthly_limit, not monthly_limit_reached
+    const wrongPause: MonitorPausedReason = 'monthly_limit_reached';
+    const nullOnCreate = () =>
+      client.createMonitor({
+        query: 'q q q',
+        // @ts-expect-error null removes the limit only on update; create leaves it out
+        monthly_limit_usd: null,
+      });
+    const badLimit = () =>
+      client.updateMonitor(
+        { monitor_id: MONITOR_ID },
+        // @ts-expect-error monthly_limit_usd is a number of USD
+        { monthly_limit_usd: '5' }
+      );
+    expect([
+      pausedReason,
+      failReason,
+      wrongPause,
+      nullOnCreate,
+      badLimit,
+    ]).toHaveLength(5);
+    expect(mockedFetch).not.toHaveBeenCalled();
   });
 
   it('lists runs with limit and cursor, reading only those from a monitor object', async () => {

@@ -2958,11 +2958,16 @@ export type MonitorStatus = 'active' | 'paused';
  * Why a monitor is paused: `user` (you paused it), `insufficient_credits` (a run could not be held on
  * the balance) or `webhook_failing` (5 deliveries in a row failed every attempt). Resume it with
  * `updateMonitor(..., { status: 'active' })`.
+ *
+ * `monthly_limit`: this calendar month's spend (UTC) reached the monitor's `monthly_limit_usd`. It
+ * starts again by itself on the 1st (UTC), shown in `next_run_at`; raising or removing the limit
+ * starts it at once.
  */
 export type MonitorPausedReason =
   | 'user'
   | 'insufficient_credits'
-  | 'webhook_failing';
+  | 'webhook_failing'
+  | 'monthly_limit';
 
 export type MonitorRunStatus =
   | 'queued'
@@ -2971,9 +2976,14 @@ export type MonitorRunStatus =
   | 'failed'
   | 'cancelled';
 
-/** Why a run failed. */
+/**
+ * Why a run failed. `monthly_limit_reached`: the run could have taken this month's spend past the
+ * monitor's `monthly_limit_usd`, so it never started; nothing was held or charged, and the monitor
+ * pauses (`paused_reason: 'monthly_limit'`) until the 1st (UTC).
+ */
 export type MonitorRunFailReason =
   | 'insufficient_credits'
+  | 'monthly_limit_reached'
   | 'all_sources_failed'
   | 'worker_lost'
   | 'internal_error';
@@ -3141,6 +3151,13 @@ export interface MonitorCreateRequest {
   webhook?: MonitorWebhookConfig | null;
   /** Your labels, echoed in webhooks: at most 20 keys of 1-64 characters, string values of at most 500 characters. */
   metadata?: Record<string, string> | null;
+  /**
+   * The most this monitor may spend in a calendar month (UTC), in USD: 1 to 10,000, at most 2 decimals.
+   * No limit when left out. A run that could take the month's spend past it does not start, and the
+   * monitor pauses (`paused_reason: 'monthly_limit'`) until the 1st. A limit below `max_run_cost_usd`
+   * is refused with HTTP 422 `error_code: 'monthly_limit_below_run'`.
+   */
+  monthly_limit_usd?: number;
   /** Queue the first run at once. Default true. */
   run_now?: boolean;
 }
@@ -3160,6 +3177,12 @@ export interface MonitorUpdateRequest {
   /** A new webhook, or `null` to remove it */
   webhook?: MonitorWebhookConfig | null;
   metadata?: Record<string, string> | null;
+  /**
+   * A new monthly spend limit in USD (1 to 10,000, at most 2 decimals), or `null` to remove it; leave it
+   * out to keep the current one. Raising or removing it starts a monitor paused at its limit again;
+   * lowering it under this month's spend pauses the monitor until the 1st (UTC).
+   */
+  monthly_limit_usd?: number | null;
 }
 
 /** What `estimateMonitor` prices: the same fields as a monitor, with the same defaults. */
@@ -3276,7 +3299,13 @@ export interface Monitor {
   metadata: Record<string, string>;
   /** The most one run can cost; held on the balance while it runs */
   max_run_cost_usd: number;
-  /** When the next scheduled run is due; null while paused */
+  /** The most it may spend in a calendar month (UTC); null when it has no limit */
+  monthly_limit_usd?: number | null;
+  /** What its runs started this month (UTC) were billed, plus what a run in progress still holds */
+  spent_this_month_usd?: number | null;
+  /** Items its runs kept this month (UTC) */
+  items_this_month?: number | null;
+  /** When the next scheduled run is due; null while paused (on the 1st, UTC, when paused at its monthly limit) */
   next_run_at?: string | null;
   last_run?: MonitorLastRun | null;
   stats: MonitorStats;

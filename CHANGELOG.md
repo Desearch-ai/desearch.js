@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.16.0
+
+Adds the monitor monthly spend limit (desearch-public-api #779). No existing call changes. Release only after #779 is live on `api.desearch.ai`: until then the API refuses `monthly_limit_usd` with HTTP 422.
+
+- `MonitorCreateRequest.monthly_limit_usd` (1 to 10,000 USD, at most 2 decimals) caps what a monitor may spend in a calendar month (UTC). Left out, it is not sent and the monitor has no limit.
+- `MonitorUpdateRequest.monthly_limit_usd` is `number | null`: a number sets a new limit, `null` removes it, and leaving it out keeps it. Raising or removing it starts a monitor paused at its limit again; lowering it under this month's spend pauses it until the 1st (UTC).
+- `Monitor` has `monthly_limit_usd`, `spent_this_month_usd` (what this month's runs were billed, plus what a run in progress still holds) and `items_this_month`.
+- `MonitorPausedReason` adds `monthly_limit`: a run that could take this month's spend past the limit does not start, and the monitor waits for the 1st (UTC), shown in `next_run_at`, when it starts again by itself. `MonitorRunFailReason` adds `monthly_limit_reached` for that run: nothing is held or charged, and `monitor.run.failed` goes to the webhook.
+- `triggerMonitor` fails with `HTTP 409` and `error_code: "monthly_limit_reached"` when the run could pass the limit; `createMonitor` and `updateMonitor` fail with `HTTP 422` and `error_code: "monthly_limit_below_run"` when the limit is below one run's `max_run_cost_usd`. Both keep the `HTTP <status>: <body>` message, with the `error_code` in the body.
+
 ## 1.15.1
 
 `SearchApiResponse.meta` has only `notices`.

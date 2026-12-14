@@ -16,9 +16,6 @@ Related docs:
 
 What it covers today:
 - Search: web search on the Desearch index, with an optional short answer with numbered citations
-- AI Search: X posts and web with an optional AI summary
-- AI X-links search
-- AI web-links search (deprecated; use `search`)
 - SERP web search
 - X search and lookup endpoints
 - TikTok, Facebook and Instagram search, profiles, posts, comments and hashtags
@@ -91,11 +88,11 @@ The SDK sends that value as the `Authorization` header on every request.
 
 - `search(payload)` → `POST /search` (web search with an optional summary; `searchApi(payload)` is the same method)
 
-### AI search methods
+### Deprecated search methods for existing customers
 
-- `aiSearch(payload)` → `POST /desearch/ai/search` (X posts and web, with an optional AI summary)
-- `aiXLinksSearch(payload)` → `POST /desearch/ai/search/links/twitter`
-- `aiWebLinksSearch(payload)` → `POST /desearch/ai/search/links/web` (deprecated; use `search`)
+- `aiSearch(payload)` → `POST /desearch/ai/search`. Use `search({ query, summary: true })` for web results or `xSearch({ query })` for X posts.
+- `aiXLinksSearch(payload)` → `POST /desearch/ai/search/links/twitter`. Use `xSearch({ query })`.
+- `aiWebLinksSearch(payload)` → `POST /desearch/ai/search/links/web`. Use `search({ query })`.
 
 ### X methods
 
@@ -259,33 +256,6 @@ for (const result of results) {
 - When the summary could not be written, `summary` is `null` and `meta.notices` has `Summary unavailable.`; the results are still returned.
 - `exclude_domains` wins over `include_domains` and `site:`.
 - Set `page_text: true` to get each page's full text, and `highlights: false` to leave out the best passage.
-
-### AI search
-
-AI Search is for X posts, with web results from the Desearch index and an optional AI summary. For web only, use `search`.
-
-```ts
-const result = await client.aiSearch({
-  prompt: 'reactions to the latest Bittensor halving',
-  tools: ['twitter', 'web'],
-  result_type: 'LINKS_WITH_FINAL_SUMMARY',
-  count: 20,
-});
-```
-
-Notes:
-- `tools` accepts the source names defined in `src/types.ts`: `web`, `hackernews`, `reddit`, `wikipedia`, `youtube`, `twitter`, `arxiv`
-- Web results are capped at 20 per request
-- `aiSearch` always sends `streaming: false`, even if a caller tries to add a `streaming` field manually
-
-### AI X links search
-
-```ts
-const xLinks = await client.aiXLinksSearch({
-  prompt: 'Bittensor subnet updates',
-  count: 20,
-});
-```
 
 ### X search
 
@@ -1153,7 +1123,7 @@ Key design decisions in the current source:
 - callers can opt into `{ data, metadata }` wrappers with `{ includeMetadata: true }`
 - `extract()` and the legacy `webCrawl()` method return text while most other methods return JSON-shaped data
 - the base URL is fixed to `https://api.desearch.ai`
-- `aiSearch()` forcibly disables streaming
+- The deprecated `aiSearch()` method forcibly disables streaming
 - People Search and company methods put `task_id` in the path, join array query parameters (`has`, `status`) with commas, and send `Idempotency-Key` only when you pass `idempotencyKey`
 - path parameters (`task_id`, `monitor_id`, `run_id`, social IDs, usernames, tags) are URL-encoded
 - the network stats methods send no `Authorization` header; `streamNetworkStats()` reads the Server-Sent Events body incrementally instead of buffering it
@@ -1200,7 +1170,7 @@ try {
 Current limitations include:
 - no configurable base URL
 - no timeout, retry, or abort controls for individual requests (`waitForPeopleTask` and `waitForCompanyTask` have a polling timeout but cannot be aborted)
-- `aiSearch` always disables streaming
+- The deprecated `aiSearch` method always disables streaming
 - `streamNetworkStats` does not reconnect by itself
 - runtime failures surface as plain `Error` strings rather than typed SDK errors
 

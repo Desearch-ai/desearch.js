@@ -82,7 +82,7 @@ Status legend:
 | `streamNetworkStats` | `GET /network/stats/stream` | ✅ | Public; async iterator over Server-Sent Events. |
 | `youtubeSearch` | `POST /desearch/youtube/search` | ✅ | Videos, Shorts, live, channels and playlists; paginated, `cursor` in the body. |
 | `youtubeVideo` | `GET /desearch/youtube/video/{id}` | ✅ | ID or URL. |
-| `youtubeTranscript` | `GET /desearch/youtube/transcript/{video_id}` | ✅ | Optional `language`; no captions is a free 404. |
+| `youtubeTranscript` | `GET /desearch/youtube/transcript/{video_id}` | ✅ | Optional `language`; no captions is a 404, not charged unless the data source already charged for the read. |
 | `youtubeComments` | `GET /desearch/youtube/comments/{video_id}` | ✅ | Paginated; `order` top or newest. |
 | `youtubeChannel` | `GET /desearch/youtube/channel/{handle}` | ✅ | Handle (with or without @) or channel ID. |
 | `youtubeChannelVideos` | `GET /desearch/youtube/channel/{handle}/videos` | ✅ | Paginated; `sort` latest or popular. |

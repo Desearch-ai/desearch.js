@@ -1901,7 +1901,7 @@ export class Desearch {
   /**
    * Retrieve the public captions of a YouTube video or Short as plain text and timestamped segments.
    *
-   * A video without captions is a 404 and is not charged.
+   * A video without captions is a 404, not charged unless the data source already charged for the read.
    *
    * @param params - Object containing the video or Short ID, or its full URL, and an optional caption language code (YouTube's default track when omitted).
    * @param options - Optional SDK response options. Set `includeMetadata: true` to receive response cost metadata.

@@ -399,7 +399,7 @@ const thread = await client.threadsPostById({ id: 'https://www.threads.com/@zuck
 ```
 
 Notes:
-- These routes take no `count`: each call returns one provider page. Every request is billed as one unit ($2.07 per 1,000), including an empty page the provider charged for. A 422 is not charged. A 404 (for example a video without captions) or a 5xx is not charged unless the data source already charged for the read; `provider_unavailable` is never charged. An unknown YouTube channel is a 404 billed one request, or two on `youtubeChannelVideos`, where a channel with no videos is also billed two.
+- These routes take no `count`: each call returns one provider page. Every request is billed as one unit ($2.07 per 1,000), including an empty page the provider charged for. A 422 is not charged. A 5xx is never charged. A 404 (for example a video without captions) is not charged unless the data source already charged for the read; `provider_unavailable` is never charged. An unknown YouTube channel is a 404 billed one request, or two on `youtubeChannelVideos`, where a channel with no videos is also billed two.
 - Video, post and comment IDs can be full URLs; the SDK URL-encodes them into the path.
 - `youtubeSearch` items have a `type` (`video`, `short`, `live`, `channel` or `playlist`) and the fields of that type. Channel and playlist results have no `url`.
 - Subreddit names are case-sensitive (`AskReddit`, not `askreddit`). `timeframe` on `redditSubredditPosts` applies to `sort: 'top'`.

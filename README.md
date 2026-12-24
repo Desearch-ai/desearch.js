@@ -344,7 +344,7 @@ const everything = await client.extract({
 });
 ```
 
-Pages that cannot be served throw an `HTTP <status>: <body>` error whose JSON body has an `error_code`, and they are not charged: `page_not_found` (404), `js_required` (422, retry with `js: true`), `blocked` (503, the site refused the request or answered with a bot check), `upstream_timeout` and `upstream_failed` (503).
+Pages that cannot be served throw an `HTTP <status>: <body>` error whose JSON body has an `error_code`, and they are not charged: `page_not_found` (404), `js_required` (422, retry with `js: true`), `blocked` (503, the site refused the request or answered with a bot check), `upstream_timeout` and `upstream_failed` (503), `unreachable` (422, the site refused the connection, the connection to it timed out, or its DNS servers failed), `site_error` (422, the site itself answered with a server error; the message names its status). The same codes apply to the deprecated `webCrawl()`.
 
 Existing `webCrawl()` integrations continue to use the deprecated `GET /web/crawl` compatibility route. Use `extract()` for new integrations.
 

@@ -657,19 +657,23 @@ export class Desearch {
    * @param payload - The search request parameters including prompt, tools, date filters, and result type.
    * @param options - Optional SDK response options. Set `includeMetadata: true` to receive response cost metadata.
    * @returns Search results with optional AI-generated summaries, or a metadata wrapper when opted in.
+   * @deprecated Use `search()` for web results and `xSearch()` for X posts.
    */
   async aiSearch(
     payload: AiSearchRequest,
     options: DesearchMetadataRequestOptions
   ): Promise<DesearchResponse<AiSearchResponse>>;
+  /** @deprecated Use `search()` for web results and `xSearch()` for X posts. */
   async aiSearch(
     payload: AiSearchRequest,
     options?: DesearchDefaultRequestOptions
   ): Promise<AiSearchResponse>;
+  /** @deprecated Use `search()` for web results and `xSearch()` for X posts. */
   async aiSearch(
     payload: AiSearchRequest,
     options: DesearchRequestOptions
   ): Promise<AiSearchResponse | DesearchResponse<AiSearchResponse>>;
+  /** @deprecated Use `search()` for web results and `xSearch()` for X posts. */
   async aiSearch(
     payload: AiSearchRequest,
     options?: DesearchRequestOptions
@@ -692,7 +696,7 @@ export class Desearch {
    * @param payload - The web links search request parameters including prompt, tools, and count.
    * @param options - Optional SDK response options. Set `includeMetadata: true` to receive response cost metadata.
    * @returns Structured link results grouped by source, or a metadata wrapper when opted in.
-   * @deprecated Use `search()` (`POST /search`). This method keeps calling `/desearch/ai/search/links/web`, which still works.
+   * @deprecated Use `search()` (`POST /search`). Existing customers can continue to call `/desearch/ai/search/links/web`.
    */
   async aiWebLinksSearch(
     payload: AiWebLinksSearchRequest,
@@ -724,19 +728,23 @@ export class Desearch {
    * @param payload - The X links search request parameters including prompt and count.
    * @param options - Optional SDK response options. Set `includeMetadata: true` to receive response cost metadata.
    * @returns Tweet objects matching the search prompt, or a metadata wrapper when opted in.
+   * @deprecated Use `xSearch()` for X posts.
    */
   async aiXLinksSearch(
     payload: AiXLinksSearchRequest,
     options: DesearchMetadataRequestOptions
   ): Promise<DesearchResponse<XLinksSearchResponse>>;
+  /** @deprecated Use `xSearch()` for X posts. */
   async aiXLinksSearch(
     payload: AiXLinksSearchRequest,
     options?: DesearchDefaultRequestOptions
   ): Promise<XLinksSearchResponse>;
+  /** @deprecated Use `xSearch()` for X posts. */
   async aiXLinksSearch(
     payload: AiXLinksSearchRequest,
     options: DesearchRequestOptions
   ): Promise<XLinksSearchResponse | DesearchResponse<XLinksSearchResponse>>;
+  /** @deprecated Use `xSearch()` for X posts. */
   async aiXLinksSearch(
     payload: AiXLinksSearchRequest,
     options?: DesearchRequestOptions

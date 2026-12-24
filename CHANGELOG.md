@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+Docs only, no code change. The README lists two more `error_code` values that `extract()` and `webCrawl()` can throw with (desearch-public-api #1018): `unreachable` (HTTP 422, the site refused the connection, the connection to it timed out, or its DNS servers failed) and `site_error` (HTTP 422, the site itself answered with a server error). Neither is charged.
+
 ## 1.16.0
 
 Adds the monitor monthly spend limit (desearch-public-api #779). No existing call changes. Release only after #779 is live on `api.desearch.ai`: until then the API refuses `monthly_limit_usd` with HTTP 422.
